@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Tribute</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <style>
+        body { background-color: #0f172a; }
+        .canvas-container { margin: 0 auto !important; border-radius: 8px; overflow: hidden; }
+        input[type=range] { cursor: pointer; }
+    </style>
+</head>
+<body class="text-gray-200 min-h-screen flex flex-col items-center p-4">
+
+    <header class="py-6 text-center">
+        <h1 class="text-3xl font-bold text-purple-400 mb-1">StarGazer Tribute</h1>
+    </header>
+
+    <div class="w-full max-w-[600px] space-y-4">
+        <div class="bg-black rounded-xl border border-gray-700 shadow-2xl overflow-hidden">
+            <canvas id="tributeCanvas"></canvas>
+        </div>
+
+        <div class="bg-gray-800/50 p-6 rounded-xl border border-gray-700 backdrop-blur-sm space-y-6">
+            <div>
+                <label class="block text-xs font-bold tracking-widest text-purple-400 mb-2 uppercase">Step 1: Upload Photo</label>
+                <input type="file" id="imageUpload" accept="image/*" 
+                    class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-purple-600 file:text-white hover:file:bg-purple-500 cursor-pointer">
+            </div>
+
+            <div id="adjustControls" class="space-y-4 opacity-40 pointer-events-none transition-all duration-500">
+                <label class="block text-xs font-bold tracking-widest text-purple-400 uppercase">Step 2: Position & Fade</label>
+                
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span>Transparency</span>
+                        <span id="opacityValue">50%</span>
+                    </div>
+                    <input type="range" id="opacitySlider" min="0" max="1" step="0.01" value="0.5" class="w-full h-1.5 bg-gray-700 rounded-lg appearance-none accent-purple-500">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span>Size</span>
+                        <span id="scaleValue">80%</span>
+                    </div>
+                    <input type="range" id="scaleSlider" min="0.05" max="2" step="0.01" value="0.8" class="w-full h-1.5 bg-gray-700 rounded-lg appearance-none accent-purple-500">
+                </div>
+            </div>
+
+            <button id="downloadBtn" disabled class="w-full py-4 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-lg transition-all transform active:scale-95 disabled:opacity-20 uppercase tracking-widest">
+                Save Image
+            </button>
+        </div>
+    </div>
+
+    <footer class="mt-8 text-gray-600 text-[10px] uppercase tracking-widest">
+        Homer Stargazing &bull; 2025
+    </footer>
+
+    <script>
+        const templateImageUrl = 'https://upload.wikimedia.org/wikipedia/en/4/42/Mother_Simpsons.png';
+        const canvas = new fabric.Canvas('tributeCanvas', {
+            width: 600,
+            height: 450,
+            preserveObjectStacking: true
+        });
+
+        const imageUpload = document.getElementById('imageUpload');
+        const opacitySlider = document.getElementById('opacitySlider');
+        const scaleSlider = document.getElementById('scaleSlider');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const adjustControls = document.getElementById('adjustControls');
+        const opacityValueDisplay = document.getElementById('opacityValue');
+        const scaleValueDisplay = document.getElementById('scaleValue');
+
+        let uploadedImageObject = null;
+
+        fabric.Image.fromURL(templateImageUrl, (img) => {
+            const scaleFactor = 600 / img.width;
+            canvas.setHeight(img.height * scaleFactor);
+            img.set({ scaleX: scaleFactor, scaleY: scaleFactor, selectable: false, evented: false });
+            canvas.setBackgroundImage(img, canvas.renderAll.bind(canvas));
+        }, { crossOrigin: 'anonymous' });
+
+        imageUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (f) => {
+                fabric.Image.fromURL(f.target.result, (img) => {
+                    if (uploadedImageObject) canvas.remove(uploadedImageObject);
+                    img.set({
+                        left: 300, top: 150, originX: 'center', originY: 'center',
+                        opacity: 0.5, scaleX: 0.8, scaleY: 0.8,
+                        cornerColor: '#a855f7', transparentCorners: false
+                    });
+                    canvas.add(img);
+                    canvas.setActiveObject(img);
+                    uploadedImageObject = img;
+                    adjustControls.classList.remove('opacity-40', 'pointer-events-none');
+                    downloadBtn.disabled = false;
+                    canvas.renderAll();
+                });
+            };
+            reader.readAsDataURL(file);
+        });
+
+        canvas.on('object:scaling', updateSlidersFromCanvas);
+        canvas.on('object:modified', updateSlidersFromCanvas);
+
+        function updateSlidersFromCanvas() {
+            if (!uploadedImageObject) return;
+            scaleSlider.value = uploadedImageObject.scaleX;
+            scaleValueDisplay.innerText = Math.round(uploadedImageObject.scaleX * 100) + '%';
+            opacitySlider.value = uploadedImageObject.opacity;
+            opacityValueDisplay.innerText = Math.round(uploadedImageObject.opacity * 100) + '%';
+        }
+
+        function updateCanvasFromSliders() {
+            if (!uploadedImageObject) return;
+            uploadedImageObject.set({
+                opacity: parseFloat(opacitySlider.value),
+                scaleX: parseFloat(scaleSlider.value),
+                scaleY: parseFloat(scaleSlider.value)
+            });
+            opacityValueDisplay.innerText = Math.round(opacitySlider.value * 100) + '%';
+            scaleValueDisplay.innerText = Math.round(scaleSlider.value * 100) + '%';
+            canvas.renderAll();
+        }
+
+        opacitySlider.addEventListener('input', updateCanvasFromSliders);
+        scaleSlider.addEventListener('input', updateCanvasFromSliders);
+
+        downloadBtn.addEventListener('click', () => {
+            canvas.discardActiveObject();
+            canvas.renderAll();
+            const link = document.createElement('a');
+            link.download = 'tribute.png';
+            link.href = canvas.toDataURL({ format: 'png', quality: 1.0 });
+            link.click();
+        });
+    </script>
+</body>
+</html>
